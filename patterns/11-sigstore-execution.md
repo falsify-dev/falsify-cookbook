@@ -169,11 +169,11 @@ After running this pattern, an auditor in 2031 holds:
 
 They can verify the PRML hash arithmetically with any of the four reference implementations. They can verify both Sigstore bundles by checking Rekor's public log — no producer trust required. The combination establishes:
 
-1. The claim was committed before the run (PRML).
-2. The commitment hasn't been edited since (PRML hash).
-3. The lock was produced by a specific identity at a specific time (Sigstore).
-4. The eval log was produced by the same identity shortly after (Sigstore).
-5. Neither artefact has been substituted since (Sigstore + Rekor inclusion).
+1. The claim existed no later than the lock's signing time (PRML hash + Sigstore), and that time can be compared with the eval log's.
+2. A disclosed copy of the claim matches the committed one (PRML hash).
+3. The lock was signed by a specific identity at a specific time (Sigstore).
+4. The eval log was signed by the same identity shortly after (Sigstore).
+5. A substituted artefact would not match the logged entries (Sigstore + Rekor inclusion).
 
 That's the closest thing to "this evaluation actually happened as described" you can get with free, open infrastructure.
 
