@@ -39,8 +39,8 @@ pattern addresses the second.
 ValiChord is a commit-reveal protocol built on Holochain where independent validators
 each seal a hashed verdict *before any reveals happen*. The reveal window opens only
 once all validators have committed. Because each commitment hash is recorded on a
-public DHT before any result is visible, post-hoc coordination is structurally
-impossible rather than just contractually prohibited.
+public DHT, a verdict changed after the fact no longer matches its public hash,
+so post-hoc changes are detectable rather than just contractually prohibited.
 
 Three layers stack:
 
