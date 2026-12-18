@@ -195,7 +195,7 @@ falsify lock my-eval
 
 A reader holding the PRML lock + bundle + HarmonyRecord can verify:
 
-1. **The claim was pre-registered** — PRML lock existed before the eval ran.
+1. **The claim existed when the lock was made** (by the producer's clock unless the lock is anchored), and the disclosed claim matches it. The lock does not show when the eval ran.
 2. **The aggregate is traceable to a specific run** — `bundle_hash` binds reported
    metrics to per-sample outputs via the Merkle root; changing any sample changes the root.
 3. **Validators committed before seeing any results** — commitment hashes appear on the

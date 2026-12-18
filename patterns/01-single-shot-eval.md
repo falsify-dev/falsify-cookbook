@@ -21,7 +21,7 @@ producer:
   id: "your-lab.dev"
 ```
 
-The hash of these fields is your receipt that the threshold (`>= 0.92`) was set before the run.
+The hash of these fields, once anchored, is your receipt that the threshold (`>= 0.92`) existed no later than the anchor time; it does not by itself show when the run happened.
 
 ## Run it
 

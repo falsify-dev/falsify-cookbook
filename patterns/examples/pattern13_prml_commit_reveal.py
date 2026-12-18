@@ -255,7 +255,7 @@ def main():
     print()
     line("=")
     print("  THE COMPOSITION IN ONE LINE")
-    print("  PRML proves the BAR was set first. The bundle binds the aggregate to the")
+    print("  PRML shows the BAR existed by its anchor time. The bundle binds the aggregate to the")
     print("  actual run. ValiChord proves independent validators couldn't coordinate.")
     print("  Three different attacks; three different layers; one stacked guarantee.")
     line("=")
