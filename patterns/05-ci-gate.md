@@ -57,17 +57,17 @@ The `mode` input drives everything:
 |---|---|---|
 | `mode` | `guard` | `guard` / `verdict` / `lock` |
 | `claim` | `""` | Required when `mode` is `verdict` or `lock` |
-| `expected-hash` | `""` | If set in `verdict` mode, computed hash must match or the action exits 3 |
+| `expected-hash` | `""` | In `verdict` mode: the claim's `spec_hash`. In `manifest` mode: the manifest hash shown on a registry permalink. On a mismatch the action exits 3. In `guard`, `lock` and `schema-only` mode it is refused with exit 2 |
 | `falsify-version` | `0.1.4` | PyPI pin for the reference CLI. Bump deliberately. |
 | `python-version` | `3.11` | The Python the action installs `falsify` against |
 | `working-directory` | `.` | Set if `.falsify/` lives in a subdirectory |
 | `anchor-to-registry` | `false` | Only set `true` when you want a public receipt — see Pattern 6 |
 
-Outputs: `status` (`pass`/`fail`/`tamper`/`inconclusive`), `hash` (the SHA-256 of the canonical manifest bytes, in `verdict` mode), `permalink` and `badge-snippet` (only when anchored).
+Outputs: `status` (`pass`/`fail`/`tamper`/`inconclusive`), `hash` (the claim's `spec_hash` in `verdict` mode, the manifest hash in `manifest` mode), `permalink` and `badge-snippet` (only when anchored).
 
 ## Pinning a known-good hash
 
-If you've anchored a claim publicly and want CI to fail on *any* drift — not just internal lock mismatch — pin the hash:
+If you want CI to fail on *any* drift, including a spec that was changed and then locked again, pin the claim's `spec_hash`:
 
 ```yaml
 - uses: actions/checkout@v6
@@ -75,10 +75,20 @@ If you've anchored a claim publicly and want CI to fail on *any* drift — not j
   with:
     mode: verdict
     claim: imagenet-resnet50-baseline
-    expected-hash: fb7403c40afe63d892bf4aea2c123fdd7fe85366b74a277875465c4cb3cbf19c
+    expected-hash: <spec_hash from .falsify/imagenet-resnet50-baseline/spec.lock.json>
 ```
 
-Now the action exits 3 if either the lock changed or the recorded hash drifts from the pinned value. This is the strongest CI gate PRML offers without bringing in a separate attestation system.
+The hash on a registry permalink is a different one: it covers a PRML manifest file. To pin that hash, use `manifest` mode:
+
+```yaml
+- uses: falsify-dev/prml-verify-action@v2
+  with:
+    mode: manifest
+    manifest-path: claims/imagenet-resnet50.prml.yaml
+    expected-hash: <hash from the registry permalink>
+```
+
+In both cases the action exits 3 if the hash no longer matches the pinned value. This is the strongest CI gate PRML offers without bringing in a separate attestation system.
 
 ## What goes wrong
 
