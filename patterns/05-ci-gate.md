@@ -4,11 +4,11 @@
 
 ## The shape
 
-PRML manifests live in your repo under `.falsify/<claim-name>/spec.yaml`, locked once with `falsify lock` so a `spec.lock.json` sits next to each one. A GitHub Action runs on every PR and:
+PRML manifests live in your repo under `.falsify/<claim-name>/spec.yaml`, locked once with `falsify-engine lock <claim-name>` so a `spec.lock.json` sits next to each one. A GitHub Action runs on every PR and:
 
-- exit 0 → all locked claims hash to their recorded values and pass their thresholds (PR proceeds)
-- exit 10 → at least one claim regressed below its threshold (PR blocks — this is a FAIL)
-- exit 3 → at least one locked manifest was edited after locking, or a pinned `expected-hash` doesn't match (PR blocks — this is a TAMPER)
+- exit 0 → no claim has a FAIL verdict and no spec was changed after its lock (PR proceeds). In `guard` mode a claim that was never locked or never run also ends here
+- exit 10 → at least one claim has a FAIL verdict, or, in `guard` mode, a spec was changed after its lock (PR blocks; the log says FAIL or STALE)
+- exit 3 → in `verdict` mode, the spec was changed after its lock or a pinned `expected-hash` doesn't match (PR blocks — this is a TAMPER)
 - exit 2 → bad inputs (e.g. `mode: verdict` without a `claim` value)
 
 ## Workflow file
@@ -39,7 +39,7 @@ jobs:
           falsify-version: "0.7.3"
 ```
 
-`@v2` is a moving tag that tracks the latest 2.x release (currently `v2.0.3`). Pin to `@v2.0.3` instead if you want zero supply-chain surprises. Both `checkout` and `setup-python` are on `@v6` to match the action's own internal pinning standard — older majors still work but won't get future security backports on the runner-images timeline.
+`@v2` is a moving tag that tracks the latest 2.x release (currently `v2.4.0`). Pin to `@v2.4.0` instead if you want zero supply-chain surprises. Both `checkout` and `setup-python` are on `@v6` to match the action's own internal pinning standard — older majors still work but won't get future security backports on the runner-images timeline.
 
 ## Three modes
 
@@ -47,7 +47,7 @@ The `mode` input drives everything:
 
 | Mode | What it does | When to use |
 |---|---|---|
-| `guard` (default) | Scans every directory under `.falsify/`, verifies each lock, fails the build on any FAIL (exit 10) or TAMPER (exit 3). | Most projects. The 80% case. One step, no inputs. |
+| `guard` (default) | Scans every directory under `.falsify/` and fails the build (exit 10) on any FAIL verdict or any spec changed after its lock. | Most projects. The 80% case. One step, no inputs. |
 | `verdict` | Verifies a single named claim. Requires the `claim` input. Optionally pins to `expected-hash`. Exit 10 on threshold fail, exit 3 on tamper or hash mismatch. | When CI is also the publication gate and you want to surface one specific receipt. |
 | `lock` | Computes and writes a new `spec.lock.json`. Requires the `claim` input. | Rare in CI — locking should happen once, locally, *before* the experiment runs. If you need it in CI, it's almost always a sign the manifest isn't pre-registered. |
 
@@ -92,15 +92,15 @@ In both cases the action exits 3 if the hash no longer matches the pinned value.
 
 ## What goes wrong
 
-**1. `.falsify/` doesn't exist.** `mode: guard` will run `falsify guard` against an empty tree and the CLI returns a non-zero status. The action surfaces `status: inconclusive`. Fix: lock at least one claim locally with `falsify init <name> && falsify lock <name>` and commit the resulting `.falsify/<name>/` directory before merging this workflow.
+**1. `.falsify/` doesn't exist.** `mode: guard` runs `falsify-engine guard`, which finds nothing to check and exits 0, so the action reports `status: pass`. Fix: create a claim locally with `falsify-engine init <name>`, fill in its `spec.yaml`, then `falsify-engine lock <name>`, `run <name>` and `verdict <name>`, and commit the resulting `.falsify/<name>/` directory before merging this workflow. To require one specific claim, use `mode: verdict`.
 
 **2. `mode: verdict` without a `claim` input.** The action fails fast with exit 2 and `::error::mode=verdict requires the 'claim' input.` in the log. Same for `mode: lock`. Always pair these modes with a `claim:` line.
 
-**3. `expected-hash` mismatch.** The most useful failure mode and also the most confusing one. Exit 3, `status: tamper`, and a log line with both the expected and computed hashes. Usually means someone re-locked the claim (changing the bytes), edited `spec.yaml` after locking, or you pasted the wrong hash into the workflow. Re-derive locally with `falsify lock <claim>` and compare.
+**3. `expected-hash` mismatch.** The most useful failure mode and also the most confusing one. Exit 3, `status: tamper`, and a log line with both the expected and computed hashes. Usually means someone re-locked the claim (changing the bytes), edited `spec.yaml` after locking, or you pasted the wrong hash into the workflow. Run `falsify-engine lock <claim>` locally: it prints the locked hash, or refuses with both hashes if the spec changed.
 
 **4. Branch protection bypass.** Without GitHub branch protection, anyone with push access to `main` can edit a locked manifest directly and skip the PR check entirely. Enable "Require status checks to pass before merging" with the PRML workflow as a required check. The action is a lint, not an authorisation system.
 
-**5. `falsify-version` drift.** If you bump `falsify-version` mid-project, the canonicalization rules could shift between minor versions and re-derive a different hash for byte-identical YAML. Pin the version in your workflow and the same version in your local `falsify lock` step. The defaults match (`0.7.3` on both sides today), but don't rely on that across upgrades.
+**5. `falsify-version` drift.** If you bump `falsify-version` mid-project, the canonicalization rules could shift between minor versions and re-derive a different hash for byte-identical YAML. Pin the version in your workflow and the same version in your local `falsify-engine lock` step. The defaults match (`0.7.3` on both sides today), but don't rely on that across upgrades.
 
 ## What doesn't work
 

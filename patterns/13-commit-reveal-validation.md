@@ -88,12 +88,12 @@ The HarmonyRecord is content-addressed and immutable once written to the DHT.
 ### 1. Pre-register the claim
 
 ```bash
-falsify init my-eval --template accuracy
-# edit .falsify/my-eval/spec.yaml: metric, comparator, threshold, dataset_hash, seed
-falsify lock my-eval
+falsify-engine init my_eval --template accuracy
+# edit .falsify/my_eval/spec.yaml: claim, metric, direction, threshold, dataset, metric_fn
+falsify-engine lock my_eval
 ```
 
-The lock produces `.falsify/my-eval/spec.lock.json`, binding the claim before the eval runs.
+The lock produces `.falsify/my_eval/spec.lock.json`, binding the claim before the eval runs.
 
 ### 2. Run the eval and build an attestation bundle
 
@@ -113,7 +113,7 @@ bundle = build_bundle(
     repo_commit="<git rev-parse HEAD>",
 )
 
-with open(".falsify/my-eval/bundle.json", "w") as f:
+with open(".falsify/my_eval/bundle.json", "w") as f:
     json.dump(bundle_to_dict(bundle), f, indent=2)
 
 print("bundle_hash: ", hash_bundle(bundle))   # 64-char SHA-256 hex
@@ -181,14 +181,14 @@ same set of validator verdicts → same record content → same content-addresse
 ### 6. Add attestation_uri to the PRML manifest
 
 ```yaml
-# .falsify/my-eval/spec.yaml — add after the round completes
+# .falsify/my_eval/spec.yaml — add after the round completes
 attestation_uri: "http://<valichord-node>/record?hash=<harmony_record_hash>"
 ```
 
-Re-lock to bind the HarmonyRecord reference into the PRML commitment:
+Commit the original `spec.lock.json` first, because re-locking overwrites it. Then re-lock to bind the HarmonyRecord reference into the commitment (`--force` is needed because the spec changed):
 
 ```bash
-falsify lock my-eval
+falsify-engine lock my_eval --force
 ```
 
 ## What this actually proves

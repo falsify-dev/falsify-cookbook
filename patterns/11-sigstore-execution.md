@@ -33,7 +33,7 @@ The keyless flow means there is no long-lived signing key sitting on a runner. T
 For PRML this gives you two signed artefacts per eval run:
 
 1. The `.lock.json` (the locked PRML manifest), signed at lock-time.
-2. The eval log JSON, signed immediately after the run completes.
+2. The eval log, signed immediately after the run completes.
 
 Both signatures land in Rekor with timestamps that an auditor can re-verify offline.
 
@@ -45,11 +45,12 @@ This is a runnable example assuming you have `falsify`, `cosign`, and either Git
 
 ```bash
 # Create + edit the manifest
-falsify init harmbench-q3-2026 --template accuracy
-$EDITOR .falsify/harmbench-q3-2026/spec.yaml
+# (letters, digits and underscores only: the template uses the name as a Python module)
+falsify-engine init harmbench_q3_2026 --template accuracy
+$EDITOR .falsify/harmbench_q3_2026/spec.yaml
 
-# Lock — produces .falsify/harmbench-q3-2026/spec.lock.json
-falsify lock harmbench-q3-2026
+# Lock — produces .falsify/harmbench_q3_2026/spec.lock.json
+falsify-engine lock harmbench_q3_2026
 ```
 
 ### 2. Sign the locked manifest
@@ -59,8 +60,8 @@ The lock step has already produced the canonical hash. Now bind it to a verifiab
 ```bash
 cosign sign-blob \
   --yes \
-  --bundle .falsify/harmbench-q3-2026/spec.lock.cosign.bundle \
-  .falsify/harmbench-q3-2026/spec.lock.json
+  --bundle .falsify/harmbench_q3_2026/spec.lock.cosign.bundle \
+  .falsify/harmbench_q3_2026/spec.lock.json
 ```
 
 The `--bundle` file contains the certificate, the signature, and the Rekor inclusion proof. Commit it alongside the lock.
@@ -70,18 +71,18 @@ In GitHub Actions the identity is automatic (workflow + repo + ref). Locally you
 ### 3. Run the eval
 
 ```bash
-falsify run harmbench-q3-2026 > eval-log.json
+falsify-engine run harmbench_q3_2026
 ```
 
-`falsify run` records the experiment output to disk. The exact path is `.falsify/harmbench-q3-2026/runs/<timestamp>/eval-log.json` by default.
+`falsify-engine run` executes the spec's `experiment.command` and writes what it printed to `.falsify/harmbench_q3_2026/runs/<timestamp>/stdout.txt`. That file is the eval log below. `run_meta.json` in the same directory holds the command, start and end time and exit code.
 
 ### 4. Sign the eval log
 
 ```bash
 cosign sign-blob \
   --yes \
-  --bundle .falsify/harmbench-q3-2026/runs/<timestamp>/eval-log.cosign.bundle \
-  .falsify/harmbench-q3-2026/runs/<timestamp>/eval-log.json
+  --bundle .falsify/harmbench_q3_2026/runs/<timestamp>/stdout.cosign.bundle \
+  .falsify/harmbench_q3_2026/runs/<timestamp>/stdout.txt
 ```
 
 Two signed bundles now exist: one for the pre-run commitment, one for the post-run result.
@@ -89,23 +90,25 @@ Two signed bundles now exist: one for the pre-run commitment, one for the post-r
 ### 5. Verify (any reader, offline)
 
 ```bash
-# 1. PRML hash check — does the lock still match the canonical bytes?
-falsify verdict harmbench-q3-2026
-# exit 0 PASS, 3 TAMPER, 10 FAIL
+# 1. Hash check — does the spec still match the lock? And does the run meet the threshold?
+falsify-engine lock harmbench_q3_2026
+# exit 0 "Already locked", 3 if the spec was changed after the lock
+falsify-engine verdict harmbench_q3_2026
+# exit 0 PASS, 10 FAIL
 
 # 2. Lock signature — was this lock produced by the expected identity?
 cosign verify-blob \
-  --bundle .falsify/harmbench-q3-2026/spec.lock.cosign.bundle \
+  --bundle .falsify/harmbench_q3_2026/spec.lock.cosign.bundle \
   --certificate-identity-regexp 'https://github\.com/your-org/your-repo/' \
   --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
-  .falsify/harmbench-q3-2026/spec.lock.json
+  .falsify/harmbench_q3_2026/spec.lock.json
 
 # 3. Eval-log signature — same expected identity?
 cosign verify-blob \
-  --bundle .falsify/harmbench-q3-2026/runs/<timestamp>/eval-log.cosign.bundle \
+  --bundle .falsify/harmbench_q3_2026/runs/<timestamp>/stdout.cosign.bundle \
   --certificate-identity-regexp 'https://github\.com/your-org/your-repo/' \
   --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
-  .falsify/harmbench-q3-2026/runs/<timestamp>/eval-log.json
+  .falsify/harmbench_q3_2026/runs/<timestamp>/stdout.txt
 ```
 
 All three must pass. Any one failing fails the audit chain.
@@ -128,33 +131,33 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - run: pip install falsify==0.1.4
+      - run: pip install falsify==0.7.3
 
       - name: Install cosign
         uses: sigstore/cosign-installer@v3
 
       # Lock and sign the manifest (idempotent if already locked)
-      - run: falsify lock harmbench-q3-2026
+      - run: falsify-engine lock harmbench_q3_2026
       - name: Sign locked manifest
         run: |
           cosign sign-blob --yes \
-            --bundle .falsify/harmbench-q3-2026/spec.lock.cosign.bundle \
-            .falsify/harmbench-q3-2026/spec.lock.json
+            --bundle .falsify/harmbench_q3_2026/spec.lock.cosign.bundle \
+            .falsify/harmbench_q3_2026/spec.lock.json
 
       # Run the eval
-      - run: falsify run harmbench-q3-2026
+      - run: falsify-engine run harmbench_q3_2026
       - name: Sign eval log
         run: |
-          LOG=$(ls .falsify/harmbench-q3-2026/runs/*/eval-log.json | tail -1)
+          LOG=$(ls .falsify/harmbench_q3_2026/runs/*/stdout.txt | tail -1)
           cosign sign-blob --yes \
-            --bundle "${LOG%.json}.cosign.bundle" \
+            --bundle "${LOG%.txt}.cosign.bundle" \
             "$LOG"
 
       # CI gate — verdict must pass and both signatures must verify
       - uses: falsify-dev/prml-verify-action@v2
         with:
           mode: verdict
-          claim: harmbench-q3-2026
+          claim: harmbench_q3_2026
 ```
 
 ## What this actually proves
@@ -164,8 +167,8 @@ After running this pattern, an auditor in 2031 holds:
 - `spec.yaml` (the PRML manifest text)
 - `spec.lock.json` (the SHA-256 + canonical bytes proof)
 - `spec.lock.cosign.bundle` (signature + Rekor proof of *who* locked it, and *when*)
-- `eval-log.json` (the result)
-- `eval-log.cosign.bundle` (signature + Rekor proof of *who* ran it, and *when*)
+- `stdout.txt` (the eval log)
+- `stdout.cosign.bundle` (signature + Rekor proof of *who* ran it, and *when*)
 
 They can verify the PRML hash arithmetically with any of the four reference implementations. They can verify both Sigstore bundles by checking Rekor's public log — no producer trust required. The combination establishes:
 
