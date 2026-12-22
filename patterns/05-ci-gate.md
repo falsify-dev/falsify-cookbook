@@ -36,7 +36,7 @@ jobs:
       - uses: falsify-dev/prml-verify-action@v2
         with:
           mode: guard
-          falsify-version: "0.1.4"
+          falsify-version: "0.7.3"
 ```
 
 `@v2` is a moving tag that tracks the latest 2.x release (currently `v2.0.3`). Pin to `@v2.0.3` instead if you want zero supply-chain surprises. Both `checkout` and `setup-python` are on `@v6` to match the action's own internal pinning standard — older majors still work but won't get future security backports on the runner-images timeline.
@@ -58,7 +58,7 @@ The `mode` input drives everything:
 | `mode` | `guard` | `guard` / `verdict` / `lock` |
 | `claim` | `""` | Required when `mode` is `verdict` or `lock` |
 | `expected-hash` | `""` | In `verdict` mode: the claim's `spec_hash`. In `manifest` mode: the manifest hash shown on a registry permalink. On a mismatch the action exits 3. In `guard`, `lock` and `schema-only` mode it is refused with exit 2 |
-| `falsify-version` | `0.1.4` | PyPI pin for the reference CLI. Bump deliberately. |
+| `falsify-version` | `0.7.3` | PyPI pin for the reference CLI. Bump deliberately. |
 | `python-version` | `3.11` | The Python the action installs `falsify` against |
 | `working-directory` | `.` | Set if `.falsify/` lives in a subdirectory |
 | `anchor-to-registry` | `false` | Only set `true` when you want a public receipt — see Pattern 6 |
@@ -100,7 +100,7 @@ In both cases the action exits 3 if the hash no longer matches the pinned value.
 
 **4. Branch protection bypass.** Without GitHub branch protection, anyone with push access to `main` can edit a locked manifest directly and skip the PR check entirely. Enable "Require status checks to pass before merging" with the PRML workflow as a required check. The action is a lint, not an authorisation system.
 
-**5. `falsify-version` drift.** If you bump `falsify-version` mid-project, the canonicalization rules could shift between minor versions and re-derive a different hash for byte-identical YAML. Pin the version in your workflow and the same version in your local `falsify lock` step. The defaults match (`0.1.4` on both sides today), but don't rely on that across upgrades.
+**5. `falsify-version` drift.** If you bump `falsify-version` mid-project, the canonicalization rules could shift between minor versions and re-derive a different hash for byte-identical YAML. Pin the version in your workflow and the same version in your local `falsify lock` step. The defaults match (`0.7.3` on both sides today), but don't rely on that across upgrades.
 
 ## What doesn't work
 
